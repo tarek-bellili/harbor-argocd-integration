@@ -1,0 +1,5 @@
+# Secrets robot générés dynamiquement - jamais committés
+deploy-harbor-argocd/group_vars/harbor_robot_secret_*.yml
+
+# Fichiers temporaires de build/test
+*.tgz

@@ -1,0 +1,48 @@
+---
+- name: Créer le projet Harbor (idempotent)
+  hosts: local
+  gather_facts: false
+  vars_files:
+    - group_vars/all.yml
+
+  tasks:
+    - name: Vérifier si le projet Harbor existe déjà
+      ansible.builtin.uri:
+        url: "{{ harbor_url }}/api/v2.0/projects?name={{ harbor_project_name }}"
+        method: GET
+        user: "{{ harbor_admin_user }}"
+        password: "{{ harbor_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ harbor_validate_certs }}"
+        status_code: 200
+      register: harbor_project_check
+
+    - name: Créer le projet Harbor s'il n'existe pas
+      ansible.builtin.uri:
+        url: "{{ harbor_url }}/api/v2.0/projects"
+        method: POST
+        user: "{{ harbor_admin_user }}"
+        password: "{{ harbor_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ harbor_validate_certs }}"
+        body_format: json
+        body:
+          project_name: "{{ harbor_project_name }}"
+          public: "{{ harbor_project_public }}"
+        status_code: 201
+      when: harbor_project_check.json | length == 0
+
+    - name: Récupérer le project_id (dans tous les cas)
+      ansible.builtin.uri:
+        url: "{{ harbor_url }}/api/v2.0/projects?name={{ harbor_project_name }}"
+        method: GET
+        user: "{{ harbor_admin_user }}"
+        password: "{{ harbor_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ harbor_validate_certs }}"
+        status_code: 200
+      register: harbor_project_final
+
+    - name: Afficher le project_id récupéré
+      ansible.builtin.debug:
+        msg: "project_id = {{ harbor_project_final.json[0].project_id }}"

@@ -1,0 +1,38 @@
+---
+harbor_url: "https://harbor.dev.local"
+harbor_admin_user: "admin"
+harbor_admin_password: ""
+harbor_validate_certs: false
+
+harbor_project_name: "second-project"
+harbor_project_public: false
+
+harbor_robot_name: "argocdtoken"
+harbor_robot_permissions:
+  - resource: repository
+    action: pull
+  - resource: repository
+    action: push
+  - resource: artifact
+    action: read
+  - resource: artifact
+    action: list
+  - resource: tag
+    action: list
+
+
+argocd_namespace: "argocd"
+argocd_harbor_repo_secret_name: "harbor-oci-charts-second-project"
+
+
+app_namespace: "test-2"
+harbor_pull_secret_name: "harbor-pull-secret-2"
+harbor_registry_host: "harbor.dev.local"
+
+argocd_app_name: "test-chart-2"
+argocd_app_chart: "second-project/test-chart-2"
+argocd_app_target_revision: "0.1.0"
+argocd_app_destination_namespace: "test-2"
+
+argocd_app_value_files:
+  - values.yaml

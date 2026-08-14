@@ -1,0 +1,81 @@
+---
+- name: Créer le robot account Harbor (idempotent)
+  hosts: local
+  gather_facts: false
+  vars_files:
+    - group_vars/all.yml
+
+  tasks:
+    - name: Récupérer le project_id du projet Harbor
+      ansible.builtin.uri:
+        url: "{{ harbor_url }}/api/v2.0/projects?name={{ harbor_project_name }}"
+        method: GET
+        user: "{{ harbor_admin_user }}"
+        password: "{{ harbor_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ harbor_validate_certs }}"
+        status_code: 200
+      register: harbor_project_lookup
+
+    - name: Définir le project_id en fait Ansible
+      ansible.builtin.set_fact:
+        harbor_project_id: "{{ harbor_project_lookup.json[0].project_id }}"
+
+    - name: Vérifier si le robot account existe déjà
+      ansible.builtin.uri:
+        url: "{{ harbor_url }}/api/v2.0/robots?q=Level=project,ProjectID={{ harbor_project_id }}"
+        method: GET
+        user: "{{ harbor_admin_user }}"
+        password: "{{ harbor_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ harbor_validate_certs }}"
+        status_code: 200
+      register: harbor_robot_check
+
+    - name: Extraire le robot correspondant au nom recherché (s'il existe)
+      ansible.builtin.set_fact:
+        harbor_robot_existing: "{{ harbor_robot_check.json | selectattr('name', 'search', harbor_robot_name) | list }}"
+
+    - name: Créer le robot account s'il n'existe pas
+      ansible.builtin.uri:
+        url: "{{ harbor_url }}/api/v2.0/robots"
+        method: POST
+        user: "{{ harbor_admin_user }}"
+        password: "{{ harbor_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ harbor_validate_certs }}"
+        body_format: json
+        body:
+          name: "{{ harbor_robot_name }}"
+          duration: -1
+          level: project
+          permissions:
+            - kind: project
+              namespace: "{{ harbor_project_name }}"
+              access: "{{ harbor_robot_permissions }}"
+        status_code: 201
+      register: harbor_robot_created
+      when: harbor_robot_existing | length == 0
+
+    - name: Sauvegarder le secret du robot nouvellement créé dans un fichier local
+      ansible.builtin.copy:
+        content: |
+          ---
+          harbor_robot_secret: "{{ harbor_robot_created.json.secret }}"
+        dest: "{{ playbook_dir }}/group_vars/harbor_robot_secret_{{ harbor_project_name }}.yml"
+        mode: "0600"
+      when: harbor_robot_created is defined and harbor_robot_created.json is defined
+
+    - name: Avertir si le robot existe déjà (secret non récupérable)
+      ansible.builtin.debug:
+        msg: >
+          Le robot account '{{ harbor_robot_name }}' existe déjà (id={{ harbor_robot_existing[0].id }}).
+          Le secret ne peut pas être récupéré rétroactivement via l'API Harbor.
+          Utilise PATCH /robots/{id} pour le régénérer si besoin, en sachant que
+          l'ancien secret sera immédiatement invalidé.
+      when: harbor_robot_existing | length > 0
+
+    - name: Afficher le secret du robot nouvellement créé
+      ansible.builtin.debug:
+        msg: "Robot créé : name={{ harbor_robot_created.json.name }} secret={{ harbor_robot_created.json.secret }}"
+      when: harbor_robot_created is defined and harbor_robot_created.json is defined

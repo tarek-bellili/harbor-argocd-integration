@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: {{ argocd_app_name }}
+  namespace: {{ argocd_namespace }}
+spec:
+  project: default
+  source:
+    repoURL: {{ harbor_registry_host }}
+    chart: {{ argocd_app_chart }}
+    targetRevision: "{{ argocd_app_target_revision }}"
+    helm:
+      valueFiles:
+{% for vf in argocd_app_value_files %}
+        - {{ vf }}
+{% endfor %}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: {{ argocd_app_destination_namespace }}
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
